@@ -1,0 +1,56 @@
+{
+  "name": "@chainge/kernel",
+  "version": "1.0.0",
+  "description": "Chainge Kernel - Cryptographic receipts for verifiable computation",
+  "main": "dist/index.js",
+  "module": "dist/index.mjs",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts --format cjs,esm --dts --clean",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint src --ext .ts",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "chainge",
+    "kernel",
+    "cryptographic",
+    "receipts",
+    "ed25519",
+    "cbor",
+    "dag-cbor",
+    "ipfs",
+    "cid"
+  ],
+  "author": "Chainge",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ericyarmo/Chainge-Kernel.TS.git"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "tsup": "^8.0.0",
+    "typescript": "^5.3.0",
+    "vitest": "^1.0.0"
+  },
+  "dependencies": {
+    "@noble/ed25519": "^2.0.0",
+    "@noble/hashes": "^1.3.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
