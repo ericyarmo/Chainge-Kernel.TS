@@ -1,239 +1,119 @@
-# Chainge Kernel for TypeScript
+# Kernel (TypeScript)
 
-[![npm version](https://img.shields.io/npm/v/@chainge/kernel.svg)](https://www.npmjs.com/package/@chainge/kernel)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.3+-blue.svg)](https://www.typescriptlang.org/)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+Cryptographic receipts for portable, verifiable memory.
 
-The official TypeScript implementation of the Chainge Kernel - a cryptographic primitive for creating tamper-proof, content-addressed receipts.
+## What It Is
 
-## Overview
-
-The Chainge Kernel provides a universal format for **cryptographic receipts** - signed attestations that form an auditable, content-addressed DAG (Directed Acyclic Graph). Each receipt contains:
-
-| Field | Description |
-|-------|-------------|
-| **Author** | Ed25519 public key (32 bytes) - who signed this |
-| **Schema** | URI string (ASCII, max 256 bytes) - how to interpret the payload |
-| **Refs** | Array of receipt IDs - causal references to other receipts |
-| **Payload** | Opaque bytes (max 64KB) - the actual content |
-| **Signature** | Ed25519 signature (64 bytes) - cryptographic proof |
-
-## Features
-
-- **Deterministic** - Same inputs always produce identical outputs across all implementations
-- **Content-addressed** - Receipt IDs are SHA-256 hashes with domain separation
-- **IPFS-compatible** - CIDv1 generation for decentralized storage
-- **Canonical encoding** - DAG-CBOR with deterministic key ordering
-- **Cross-platform** - Byte-for-byte compatible with Rust, Swift, Go, Kotlin, and Java implementations
-- **TypeScript-first** - Full type definitions included
-
-## Installation
-
-```bash
-npm install @chainge/kernel
-# or
-yarn add @chainge/kernel
-# or
-pnpm add @chainge/kernel
-```
-
-## Quick Start
+A receipt is a signed attestation:
 
 ```typescript
-import { Receipt, Keypair, ReceiptId } from '@chainge/kernel';
-
-// Create a keypair (random or from seed)
-const keypair = Keypair.generate();
-// const keypair = Keypair.fromSeed(your32ByteSeed);
-
-// Create a receipt
-const receipt = Receipt.create(
-  keypair,
-  'example.attestation/v1',
-  [],  // References to other receipts
-  new TextEncoder().encode('Hello, World!')
-);
-
-// Get the receipt ID (content-addressed hash)
-const receiptId = receipt.id();
-console.log('Receipt ID:', receiptId.hex);
-
-// Get CID for IPFS
-console.log('CID:', receipt.cid());
-
-// Verify the signature
-receipt.verifySync();  // throws if invalid
-
-// Serialize to bytes
-const bytes = receipt.toBytes();
-
-// Deserialize and verify
-const decoded = Receipt.fromBytes(bytes);
-```
-
-## API Reference
-
-### `Keypair`
-
-Ed25519 keypair for signing receipts.
-
-```typescript
-// Generate random keypair
-const keypair = Keypair.generate();
-
-// Create from 32-byte seed (deterministic)
-const keypair = Keypair.fromSeed(seedBytes);
-
-// Get the public key
-const author: Author = keypair.author;
-
-// Sign a message
-const signature = keypair.sign(message);
-const signature = await keypair.signAsync(message);  // async version
-```
-
-### `Receipt`
-
-Immutable, signed attestation.
-
-```typescript
-// Create and sign (sync)
-const receipt = Receipt.create(keypair, schema, refs, payload);
-
-// Create and sign (async)
-const receipt = await Receipt.createAsync(keypair, schema, refs, payload);
-
-// Properties
-receipt.author      // Author (public key)
-receipt.schema      // string
-receipt.refs        // readonly ReceiptId[] (sorted)
-receipt.payload     // Uint8Array
-receipt.signature   // Signature
-
-// Methods
-receipt.id()        // ReceiptId - content-addressed hash
-receipt.cid()       // string - CIDv1 for IPFS
-receipt.verify()    // Promise<void> - async verify
-receipt.verifySync()// void - sync verify (throws if invalid)
-receipt.toBytes()   // Uint8Array - canonical CBOR encoding
-
-// Decode (validates signature)
-const receipt = Receipt.fromBytes(bytes);
-```
-
-### `ReceiptId`
-
-32-byte content-addressed identifier.
-
-```typescript
-const id = new ReceiptId(bytes);
-const id = ReceiptId.fromHex('abcd...');
-id.hex              // hex string
-id.bytes            // Uint8Array
-ReceiptId.zero      // all zeros
-id.equals(other)    // boolean
-id.compare(other)   // -1, 0, or 1
-```
-
-### `Author`
-
-32-byte Ed25519 public key.
-
-```typescript
-const author = new Author(bytes);
-const author = Author.fromHex('abcd...');
-author.hex          // hex string
-author.bytes        // Uint8Array
-await author.verify(message, signature);
-author.verifySync(message, signature);
-```
-
-## Error Types
-
-```typescript
-import {
-  KernelError,        // Base error class
-  SchemaTooLongError, // Schema exceeds 256 bytes
-  SchemaNotAsciiError,// Schema contains non-ASCII
-  TooManyRefsError,   // More than 128 refs
-  RefsDuplicateError, // Duplicate ref IDs
-  RefsNotSortedError, // Refs not in canonical order (decode)
-  PayloadTooLargeError,// Payload exceeds 64KB
-  InvalidSignatureError,// Signature verification failed
-  InvalidPublicKeyError,// Malformed public key
-  MalformedReceiptError,// CBOR structure invalid
-  DecodingError,      // CBOR parsing failed
-} from '@chainge/kernel';
-```
-
-## Canonical Format
-
-Receipts use DAG-CBOR encoding with deterministic key ordering:
-
-```
-Receipt = {
-    "refs": [bytes],      // Sorted array of 32-byte IDs
-    "author": bytes,      // 32-byte public key
-    "schema": text,       // ASCII string
-    "payload": bytes,     // Opaque data
-    "signature": bytes    // 64-byte Ed25519 signature
+interface Receipt {
+  author: Uint8Array;    // Ed25519 public key (32 bytes)
+  schema: string;        // Payload type identifier (≤256 bytes)
+  refs: Uint8Array[];    // Links to other receipts (sorted, ≤128)
+  payload: Uint8Array;   // Opaque content (≤64KB)
+  signature: Uint8Array; // Ed25519 signature (64 bytes)
 }
 ```
 
-Keys are ordered by their CBOR-encoded byte representation (RFC 8949).
+Properties:
+- **Signed** - Cryptographic proof of authorship
+- **Immutable** - Content-addressed, can't be changed
+- **Linkable** - Refs create DAGs (chains, merges, witnesses)
+- **Portable** - Verify anywhere, no network required
 
-### Domain Separation
+## Install
 
-- **Signing**: `sha256("chainge/receipt-sig/v1" || content_cbor)`
-- **Receipt ID**: `sha256("chainge/receipt-id/v1" || receipt_cbor)`
+```bash
+npm install @chainge/kernel
+```
 
-## Cross-Platform Compatibility
+## Usage
 
-This implementation passes the official Chainge Kernel golden vector test suite, ensuring byte-for-byte compatibility with:
+```typescript
+import {
+  createReceipt,
+  validateReceipt,
+  encodeReceipt,
+  getPublicKey,
+  sign,
+  verify,
+  computeReceiptIdHex,
+  computeCid,
+  hexToBytes,
+  bytesToHex,
+} from '@chainge/kernel';
 
-- [Chainge-Kernel.Swift](https://github.com/ericyarmo/Chainge-Kernel.Swift) - Swift/iOS/macOS
-- [Chainge-Kernel.Rust](https://github.com/chainge/kernel-rust) - Rust
-- [Chainge-Kernel.Go](https://github.com/chainge/kernel-go) - Go
-- [Chainge-Kernel.Kotlin](https://github.com/chainge/kernel-kotlin) - Kotlin/Android
-- [Chainge-Kernel.Java](https://github.com/chainge/kernel-java) - Java
+// Create keypair (32-byte seed)
+const privateKey = new Uint8Array(32); // your seed
+crypto.getRandomValues(privateKey);
+const publicKey = getPublicKey(privateKey);
 
-## Use Cases
+// Create receipt
+const receipt = createReceipt(
+  privateKey,
+  'example/v1',
+  [],  // refs
+  new TextEncoder().encode('hello')
+);
 
-- **Supply Chain** - Track goods with signed attestations at each handoff
-- **IoT Sensors** - Tamper-proof sensor readings with causal ordering
-- **Digital Signatures** - Countersigning, multi-party agreements
-- **Audit Logs** - Immutable, verifiable event sequences
-- **Decentralized Identity** - Self-sovereign credential issuance
+// Encode to bytes
+const receiptBytes = encodeReceipt(receipt);
 
-## Requirements
+// Validate (decode + verify signature)
+const decoded = validateReceipt(receiptBytes);
 
-- Node.js 18+
-- TypeScript 5.3+ (for development)
+// Get IDs
+const receiptId = computeReceiptIdHex(receiptBytes);  // 32-byte hash as hex
+const cid = computeCid(receiptBytes);                  // IPFS CIDv1
+```
 
-## Running Tests
+## 5 Core Operations
+
+| Operation | Description |
+|-----------|-------------|
+| `encodeContent` | Encode 4 fields (no signature) to CBOR |
+| `encodeReceipt` | Encode 5 fields (with signature) to CBOR |
+| `sign` | Ed25519 sign with domain separation |
+| `verify` | Ed25519 verify with domain separation |
+| `computeReceiptId` | SHA-256 hash with domain separation |
+
+## Encoding
+
+DAG-CBOR with deterministic key ordering:
+- Keys: `refs` < `author` < `schema` < `payload` < `signature`
+- Refs sorted lexicographically, no duplicates
+
+Domain separation:
+- Signing: `sha256("chainge/receipt-sig/v1" || content_cbor)`
+- Receipt ID: `sha256("chainge/receipt-id/v1" || receipt_cbor)`
+
+## Test Vectors
+
+`test/golden_vectors.json` contains 10 vectors. Any implementation producing identical outputs is compatible.
 
 ```bash
 npm test
 ```
 
-The test suite includes:
-- Unit tests for all public APIs
-- Golden vector tests (10 vectors) for cross-platform compatibility
+## Other Implementations
 
-## Building
-
-```bash
-npm run build
-```
+| Language | Repository |
+|----------|------------|
+| Rust | [github.com/ericyarmo/Kernel](https://github.com/ericyarmo/Kernel) |
+| Swift | [github.com/ericyarmo/ChaingeKernelSwift](https://github.com/ericyarmo/ChaingeKernelSwift) |
+| Go | [github.com/ericyarmo/ChaingeKernelGo](https://github.com/ericyarmo/ChaingeKernelGo) |
+| Kotlin | [github.com/ericyarmo/ChaingeKernelKotlin](https://github.com/ericyarmo/ChaingeKernelKotlin) |
+| Java | [github.com/ericyarmo/ChaingeKernelJava](https://github.com/ericyarmo/ChaingeKernelJava) |
+| Python | [github.com/ericyarmo/ChaingeKernelPy](https://github.com/ericyarmo/ChaingeKernelPy) |
+| C# | [github.com/ericyarmo/ChaingeKernelCSharp](https://github.com/ericyarmo/ChaingeKernelCSharp) |
+| JavaScript | [github.com/ericyarmo/ChaingeKernelJS](https://github.com/ericyarmo/ChaingeKernelJS) |
+| R | [github.com/ericyarmo/ChaingeKernelR](https://github.com/ericyarmo/ChaingeKernelR) |
 
 ## License
 
-MIT License - see [LICENSE](LICENSE) for details.
+MIT
 
-## Contributing
+## Contact
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
-
----
-
-**Part of the Chainge Kernel family** - Universal cryptographic receipts for every platform.
+chaingestl@gmail.com
